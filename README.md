@@ -5,6 +5,12 @@
 Jenkins runs build steps for a project. In this beginner lab Docker runs Jenkins
 on your own machine. A named volume keeps its files when Docker replaces the container.
 
+## How I would explain it to a 10-year-old
+
+Imagine building a new desk. If your notebook is in a separate drawer, you
+can move it to the new desk and keep every page. The container is the desk.
+The Docker volume is the drawer where Jenkins keeps its work.
+
 ## What runs where
 
 | Part | Purpose |
@@ -37,6 +43,13 @@ Complete the setup wizard, install suggested plugins and create your own admin a
 Choose **New Item**, name it `first-build`, select **Pipeline**, paste the
 [Jenkinsfile](Jenkinsfile) into the Pipeline script box, save and select **Build Now**.
 Check the console for `My first Jenkins job ran.`
+
+## Proof and what is left
+
+[GitHub Actions started Jenkins twice](https://github.com/rubak714/Jenkins-Installation/actions/runs/52510557537)
+and found the same marker file after replacing the container. That shows the
+volume kept the file. The next step is to complete the setup wizard yourself,
+run the sample job and check whether its build history survives the same change.
 
 ## Personal exercise for Rubaiya
 
@@ -75,5 +88,7 @@ uses a separate trusted agent for Docker builds.
 ## Project ownership
 
 Rubaiya Kabir Pranti is the sole human project lead, responsible for decisions and analysis.
-The original project credited GPT-4. OpenAI Codex assisted with the lab changes, tests and documentation.
+The original project credited GPT-4. The earlier [NYC Taxi Dashboard](https://github.com/rubak714/nyc-taxi-dashboard)
+README, drafted with Claude, inspired the plain-language explanations and evidence sections here.
+OpenAI Codex assisted with these lab changes, tests and documentation.
 Automated checks and personal demonstrations are listed separately.

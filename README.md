@@ -1,243 +1,79 @@
-#  **Jenkins** - Installation and Setup Guide (Beginner Friendly)
+# Will Jenkins remember a job after the container changes?
 
-## What is Jenkins?
+[![CI](https://github.com/rubak714/Jenkins-Installation/actions/workflows/ci.yml/badge.svg)](https://github.com/rubak714/Jenkins-Installation/actions/workflows/ci.yml)
 
-Jenkins is an open-source automation server used to build, test, and deploy software using CI/CD pipelines.
+Jenkins runs build steps for a project. In this beginner lab Docker runs Jenkins
+on your own machine. A named volume keeps its files when Docker replaces the container.
 
----
+## What runs where
 
-## Option 1: Run Jenkins Using Docker (Recommended)
+| Part | Purpose |
+| --- | --- |
+| [Compose file](compose.yaml) | Start Jenkins LTS on the local loopback address, port 8080. |
+| [Readiness check](check.py) | Wait for a successful login page with a Jenkins response header. |
+| [Example job](Jenkinsfile) | Print one message without a build agent. |
+| [CI workflow](.github/workflows/ci.yml) | Recreate a disposable Jenkins container and confirm a marker survives. |
 
-### Prerequisites
+## Start the lab
 
-* Docker installed
-* Internet connection
-* GitHub account (for pipelines)
+Use a fresh project folder with Docker Compose v2 and Python 3. Run these commands
+from the repository root. The first start downloads the Jenkins image.
 
-### Step 1: Pull Jenkins Docker Image
-
-```bash
-docker pull jenkins/jenkins:lts
+```sh
+docker compose config --quiet
+docker compose up -d
+python check.py
 ```
 
-### Step 2: Run Jenkins Container
+On Linux use `python3` if needed. Open [Jenkins](http://127.0.0.1:8080).
+For the first unlock, read the initial password **privately** in your own terminal.
+Never put the password, startup logs or setup screen in a screenshot or Git commit.
 
-```bash
-docker run -d \
-  --name jenkins \
-  -p 8080:8080 -p 50000:50000 \
-  -v jenkins_home:/var/jenkins_home \
-  jenkins/jenkins:lts
+```sh
+docker compose exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword
 ```
 
-### Step 3: Open Jenkins in Browser
+Complete the setup wizard, install suggested plugins and create your own admin account.
+Choose **New Item**, name it `first-build`, select **Pipeline**, paste the
+[Jenkinsfile](Jenkinsfile) into the Pipeline script box, save and select **Build Now**.
+Check the console for `My first Jenkins job ran.`
 
-```
-http://localhost:8080
-```
+## Personal exercise for Rubaiya
 
-Or for EC2/cloud:
+Save a cropped screenshot of the job name and successful build number. Then run the
+following commands in the same folder and check whether your job and build number remain.
 
-```
-http://<your-ec2-public-ip>:8080
-```
-
-### Step 4: Get Admin Password
-
-```bash
-docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword
+```sh
+docker compose up -d --force-recreate
+python check.py
 ```
 
-Paste this password in the Jenkins browser prompt.
+Explain what is stored in the container and what is stored in the volume.
+When finished, `docker compose down` stops the lab and retains the named volume.
+Avoid the volume removal flag if you need to keep your jobs.
 
-### Step 5: Install Suggested Plugins
+## Evidence and limits
 
-* Click "Install suggested plugins"
-* Wait for it to finish
+Run `python -m unittest -v` for three checks covering a Jenkins response, another
+web server and a refused connection. The CI badge links to the real Compose run.
+The marker proves that a file survives recreation. It does not show a manual login,
+a completed setup wizard or a Jenkins build. Keep your own evidence separate.
 
-### Step 6: Create Admin User
+## Troubleshooting
 
-* Choose your username, password, and email
+| Symptom | First check |
+| --- | --- |
+| Port 8080 is busy | Use `docker compose ps` and identify the existing service before starting a second one. |
+| Readiness times out | Check the container status and allow time for startup. Inspect logs privately. |
+| Job appears missing | Verify that you used the same Compose project and volume. |
+| Pipeline is absent from New Item | Check that the Pipeline plugin is installed. |
 
-### Step 7: Jenkins is Ready
+The controller has no host Docker socket. For a next step, the
+[Flask pipeline](https://github.com/rubak714/Flask_App_with_Docker_Jenkins)
+uses a separate trusted agent for Docker builds.
 
-* Dashboard will appear
+## Project ownership
 
-### Step 8: Create First Pipeline Job
-
-1. Click "New Item"
-2. Name: `flask-cicd`, Type: **Pipeline**
-3. Scroll to **Pipeline Script** and paste:
-
-```groovy
-pipeline {
-    agent any
-    stages {
-        stage('Hello') {
-            steps {
-                echo 'Welcome to Jenkins CI/CD!'
-            }
-        }
-    }
-}
-```
-
-4. Save > Build Now > Check Console Output
-
----
-
-## Option 2: Install Jenkins on Linux (e.g., Ubuntu EC2)
-
-### Step 1: Connect to EC2
-
-```bash
-ssh -i <your-key.pem> ubuntu@<your-ec2-public-ip>
-```
-
-### Step 2: Install Java
-
-```bash
-sudo apt update
-sudo apt install openjdk-11-jdk -y
-```
-
-### Step 3: Add Jenkins Repository
-
-```bash
-wget -q -O - https://pkg.jenkins.io/debian-stable/jenkins.io.key | sudo tee \
-/usr/share/keyrings/jenkins-keyring.asc > /dev/null
-
-echo deb [signed-by=/usr/share/keyrings/jenkins-keyring.asc] \
-https://pkg.jenkins.io/debian-stable binary/ | sudo tee \
-/etc/apt/sources.list.d/jenkins.list > /dev/null
-```
-
-### Step 4: Install Jenkins
-
-```bash
-sudo apt update
-sudo apt install jenkins -y
-```
-
-### Step 5: Start Jenkins
-
-```bash
-sudo systemctl start jenkins
-sudo systemctl enable jenkins
-```
-
-### Step 6: Get Admin Password
-
-```bash
-sudo cat /var/lib/jenkins/secrets/initialAdminPassword
-```
-
-### Step 7: Open Jenkins
-
-```
-http://<your-ec2-public-ip>:8080
-```
-
-Follow setup steps same as Docker method.
-
----
-
-## Optional: Enable Docker inside Jenkins
-
-```bash
-sudo usermod -aG docker jenkins
-sudo systemctl restart docker
-sudo systemctl restart jenkins
-```
-
----
-
-## Summary Table
-
-| Item           | Value                                                    |
-| -------------- | -------------------------------------------------------- |
-| Jenkins URL    | [http://localhost:8080](http://localhost:8080) or EC2 IP |
-| Default Port   | 8080                                                     |
-| Admin Password | Retrieved from file or container                         |
-| Username       | Created during setup                                     |
-| Jenkinsfile    | Used for pipeline jobs                                   |
-
----
-
-Jenkins is now ready to be used for CI/CD automation!
-
-## Starting an Existing Jenkins Container After Reboot (Ubuntu + Docker)
-
-If user already created a Jenkins container and wants to restart it after booting into Ubuntu, follow the steps below:
-
----
-
-### Option 1: Start the Existing Jenkins Container
-If the container named `jenkins` already exists and was just stopped or inactive:
-
-```bash
-docker start jenkins
-```
-
-This will start the Jenkins container without creating a new one.
-
----
-
-### Option 2: Check All Containers (Including Stopped Ones)
-To list all containers (running and stopped):
-
-```bash
-docker ps -a
-```
-
-From the output, you can choose what to do:
-- **Start**: `docker start jenkins`
-- **Stop**: `docker stop jenkins`
-- **Remove**: `docker rm jenkins`
-
----
-
-### Option 3: Remove Old Container and Create a New One
-If you want to delete the existing container and create a fresh one:
-
-```bash
-docker rm jenkins
-```
-
-Then create a new one:
-
-```bash
-docker run -d \
-  --name jenkins \
-  -p 8080:8080 -p 50000:50000 \
-  -v jenkins_home:/var/jenkins_home \
-  jenkins/jenkins:lts
-```
-
----
-
-### Option 4: Run a New Jenkins Instance with a Different Name
-If user wants to keep the old container but run a separate one:
-
-```bash
-docker run -d \
-  --name jenkins2 \
-  -p 8081:8080 -p 50001:50000 \
-  -v jenkins2_home:/var/jenkins_home \
-  jenkins/jenkins:lts
-```
-
->  **Tip:** Use different ports (like `8081`, `50001`) to avoid conflicts with the existing Jenkins container.
-
----
-
-### Want to Keep Your Jenkins Data?
-If user's `jenkins_home` volume has important data, **do not remove the volume** unless you have backed it up:
-
-```bash
-docker volume ls
-```
-Check and confirm if the data is there before deleting any containers.
-
----
-
+Rubaiya Kabir Pranti is the sole human project lead, responsible for decisions and analysis.
+The original project credited GPT-4. OpenAI Codex assisted with the lab changes, tests and documentation.
+Automated checks and personal demonstrations are listed separately.

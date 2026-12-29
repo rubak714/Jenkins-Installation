@@ -1,0 +1,26 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest -v
+      - run: docker compose config --quiet
+      - run: docker compose up -d
+      - run: python3 check.py
+      - name: Check that the home volume survives recreation
+        run: |
+          docker compose exec -T jenkins touch /var/jenkins_home/ci-marker
+          docker compose up -d --force-recreate
+          python3 check.py
+          docker compose exec -T jenkins test -f /var/jenkins_home/ci-marker
+      - name: Remove the disposable CI containers and volumes
+        if: always()
+        run: docker compose down -v
